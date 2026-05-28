@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>今天吃什么？</title>
+<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --meat: #e84545;
+    --veg: #4caf7d;
+    --bg: #fdf6ec;
+    --card: #fff;
+    --border: #222;
+    --shadow: 5px 5px 0 #222;
+    --active: #ffe033;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans SC', sans-serif;
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 30px 16px 60px;
+    gap: 24px;
+  }
+
+  /* 页面标题 */
+  h1 {
+    font-family: 'Ma Shan Zheng', cursive;
+    font-size: 42px;
+    color: var(--border);
+    letter-spacing: 4px;
+    text-align: center;
+    line-height: 1.2;
+  }
+  h1 span { color: var(--meat); }
+
+  /* Tab 切换 */
+  .tabs {
+    display: flex;
+    gap: 0;
+    border: 3px solid var(--border);
+    border-radius: 50px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  .tab-btn {
+    padding: 12px 36px;
+    font-size: 18px;
+    font-weight: 900;
+    font-family: 'Noto Sans SC', sans-serif;
+    border: none;
+    cursor: pointer;
+    background: #fff;
+    color: #888;
+    transition: all 0.2s;
+    letter-spacing: 1px;
+  }
+  .tab-btn.active-meat {
+    background: var(--meat);
+    color: #fff;
+  }
+  .tab-btn.active-veg {
+    background: var(--veg);
+    color: #fff;
+  }
+
+  /* 主卡片 */
+  .card {
+    background: var(--card);
+    border: 3px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    width: 100%;
+    max-width: 460px;
+    padding: 28px 20px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+  }
+
+  /* 转盘容器 */
+  .wheel-wrap {
+    position: relative;
+    width: 280px;
+    height: 280px;
+  }
+
+  canvas#wheel {
+    border-radius: 50%;
+    border: 4px solid var(--border);
+    box-shadow: 6px 6px 0 var(--border);
+    display: block;
+  }
+
+  /* 指针 */
+  .pointer {
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 32px;
+    filter: drop-shadow(2px 2px 0 #222);
+    z-index: 10;
+    transition: transform 0.1s;
+  }
+
+  /* 中心按钮 */
+  .center-btn {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    border: 3px solid var(--border);
+    font-size: 13px;
+    font-weight: 900;
+    font-family: 'Noto Sans SC', sans-serif;
+    cursor: pointer;
+    z-index: 10;
+    box-shadow: 3px 3px 0 var(--border);
+    transition: all 0.1s;
+    letter-spacing: 0;
+  }
+  .center-btn:active { transform: translate(-48%, -48%); box-shadow: 1px 1px 0 var(--border); }
+  .center-btn.meat-mode { background: var(--meat); color: #fff; }
+  .center-btn.veg-mode { background: var(--veg); color: #fff; }
+  .center-btn:disabled { background: #ccc; cursor: not-allowed; }
+
+  /* 结果展示 */
+  .result-area {
+    width: 100%;
+    background: #fafafa;
+    border: 2px dashed #ccc;
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+    min-height: 80px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .result-label { font-size: 13px; color: #999; }
+  .result-text {
+    font-size: 28px;
+    font-weight: 900;
+    color: var(--border);
+    font-family: 'Ma Shan Zheng', cursive;
+    letter-spacing: 2px;
+  }
+  .result-text.meat-color { color: var(--meat); }
+  .result-text.veg-color { color: var(--veg); }
+  .result-suggestion {
+    font-size: 13px;
+    color: #666;
+    margin-top: 2px;
+  }
+
+  /* 食材列表 */
+  .items-section {
+    width: 100%;
+    max-width: 460px;
+  }
+  .items-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #888;
+    margin-bottom: 10px;
+    text-align: center;
+    letter-spacing: 1px;
+  }
+  .items-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+  }
+  .item-tag {
+    padding: 6px 14px;
+    border-radius: 50px;
+    border: 2px solid var(--border);
+    font-size: 13px;
+    font-weight: 700;
+    background: #fff;
+    cursor: pointer;
+    transition: all 0.15s;
+    user-select: none;
+  }
+  .item-tag:hover { transform: translateY(-2px); }
+  .item-tag.selected-meat { background: var(--meat); color: #fff; border-color: var(--meat); }
+  .item-tag.selected-veg { background: var(--veg); color: #fff; border-color: var(--veg); }
+
+  /* 结果弹窗 */
+  .popup {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 100;
+    justify-content: center;
+    align-items: center;
+  }
+  .popup.show { display: flex; }
+  .popup-box {
+    background: #fff;
+    border: 4px solid var(--border);
+    border-radius: 20px;
+    padding: 40px 36px;
+    text-align: center;
+    max-width: 300px;
+    width: 90%;
+    box-shadow: 8px 8px 0 var(--border);
+    animation: popIn 0.35s cubic-bezier(.34,1.56,.64,1);
+  }
+  @keyframes popIn {
+    from { transform: scale(0.5); opacity: 0; }
+    to   { transform: scale(1); opacity: 1; }
+  }
+  .popup-emoji { font-size: 52px; margin-bottom: 12px; }
+  .popup-hint { font-size: 14px; color: #999; margin-bottom: 8px; }
+  .popup-main {
+    font-family: 'Ma Shan Zheng', cursive;
+    font-size: 36px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .popup-main.meat { color: var(--meat); }
+  .popup-main.veg { color: var(--veg); }
+  .popup-sub { font-size: 13px; color: #888; margin-bottom: 24px; }
+  .popup-btn {
+    background: var(--border);
+    color: #fff;
+    border: none;
+    border-radius: 50px;
+    padding: 12px 36px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: 'Noto Sans SC', sans-serif;
+  }
+  .popup-btn:hover { background: #444; }
+</style>
+</head>
+<body>
+
+<h1>今天吃<span>什么</span>？</h1>
+
+<!-- Tab -->
+<div class="tabs">
+  <button class="tab-btn active-meat" id="tabMeat" onclick="switchTab('meat')">🥩 肉菜</button>
+  <button class="tab-btn" id="tabVeg" onclick="switchTab('veg')">🥦 蔬菜</button>
+</div>
+
+<!-- 主卡片 -->
+<div class="card">
+  <div class="wheel-wrap">
+    <div class="pointer">▼</div>
+    <canvas id="wheel" width="280" height="280"></canvas>
+    <button class="center-btn meat-mode" id="spinBtn" onclick="startSpin()">转！</button>
+  </div>
+
+  <div class="result-area" id="resultArea">
+    <div class="result-label">点击中间按钮开始转动</div>
+    <div class="result-text" id="resultText">—</div>
+    <div class="result-suggestion" id="resultSuggestion"></div>
+  </div>
+</div>
+
+<!-- 食材标签 -->
+<div class="items-section">
+  <div class="items-title" id="itemsTitle">🥩 可选肉菜（点击取消/添加）</div>
+  <div class="items-grid" id="itemsGrid"></div>
+</div>
+
+<!-- 弹窗 -->
+<div class="popup" id="popup">
+  <div class="popup-box">
+    <div class="popup-emoji" id="popupEmoji">🎉</div>
+    <div class="popup-hint">今天就决定是</div>
+    <div class="popup-main" id="popupMain"></div>
+    <div class="popup-sub" id="popupSub"></div>
+    <button class="popup-btn" onclick="closePopup()">好的，就这个！</button>
+  </div>
+</div>
+
+<script>
+const DATA = {
+  meat: {
+    items: ['红烧肉', '糖醋排骨', '可乐鸡翅', '宫保鸡丁', '鱼香肉丝', '回锅肉', '水煮鱼', '红烧鱼', '蒸排骨', '牛肉炒饭', '蒜泥白肉', '椒盐虾', '清蒸鲈鱼', '麻辣牛肉', '番茄牛腩'],
+    suggestions: {
+      '红烧肉': '配碗白米饭绝了！', '糖醋排骨': '酸甜开胃，必备！', '可乐鸡翅': '超简单，新手必学', '宫保鸡丁': '下饭神器第一名', '鱼香肉丝': '不含鱼，但好吃！',
+      '回锅肉': '四川经典，香！', '水煮鱼': '麻辣鲜香，过瘾', '红烧鱼': '家常味，暖胃', '蒸排骨': '健康少油，嫩！', '牛肉炒饭': '隔夜饭最佳用法',
+      '蒜泥白肉': '夏天吃这个最爽', '椒盐虾': '下酒下饭两相宜', '清蒸鲈鱼': '鲜嫩无比，高端', '麻辣牛肉': '越吃越上瘾！', '番茄牛腩': '汤汁拌饭好香'
+    },
+    color: '#e84545',
+    emoji: '🥩'
+  },
+  veg: {
+    items: ['地三鲜', '麻婆豆腐', '蒜蓉西兰花', '清炒土豆丝', '番茄炒蛋', '酸辣白菜', '干煸四季豆', '凉拌黄瓜', '炒空心菜', '葱油娃娃菜', '醋溜白菜', '香菇炒青菜', '蚝油生菜', '土豆烧茄子', '拍黄瓜'],
+    suggestions: {
+      '地三鲜': '茄子土豆青椒，香！', '麻婆豆腐': '麻辣烫口，经典', '蒜蓉西兰花': '健康又好吃', '清炒土豆丝': '家常必备，脆！', '番茄炒蛋': '永远的神！',
+      '酸辣白菜': '开胃解腻，爽！', '干煸四季豆': '焦香焦香，绝了', '凉拌黄瓜': '夏天必备解暑菜', '炒空心菜': '大火爆炒最香', '葱油娃娃菜': '简单鲜甜，好做',
+      '醋溜白菜': '酸甜爽脆，开胃', '香菇炒青菜': '营养满满，鲜', '蚝油生菜': '5分钟上桌！', '土豆烧茄子': '下饭绝配', '拍黄瓜': '凉菜界扛把子'
+    },
+    color: '#4caf7d',
+    emoji: '🥦'
+  }
+};
+
+let currentTab = 'meat';
+let selectedItems = { meat: new Set(DATA.meat.items), veg: new Set(DATA.veg.items) };
+let angle = 0;
+let spinning = false;
+let animFrame = null;
+
+// 初始化
+switchTab('meat');
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById('tabMeat').className = 'tab-btn' + (tab === 'meat' ? ' active-meat' : '');
+  document.getElementById('tabVeg').className = 'tab-btn' + (tab === 'veg' ? ' active-veg' : '');
+  document.getElementById('spinBtn').className = 'center-btn ' + (tab === 'meat' ? 'meat-mode' : 'veg-mode');
+  document.getElementById('itemsTitle').textContent = tab === 'meat' ? '🥩 可选肉菜（点击取消/添加）' : '🥦 可选蔬菜（点击取消/添加）';
+  document.getElementById('resultText').textContent = '—';
+  document.getElementById('resultText').className = 'result-text';
+  document.getElementById('resultSuggestion').textContent = '';
+  document.querySelector('.result-label').textContent = '点击中间按钮开始转动';
+  renderTags();
+  drawWheel();
+}
+
+function renderTags() {
+  const grid = document.getElementById('itemsGrid');
+  grid.innerHTML = '';
+  const tab = currentTab;
+  DATA[tab].items.forEach(item => {
+    const tag = document.createElement('div');
+    tag.className = 'item-tag' + (selectedItems[tab].has(item) ? ` selected-${tab}` : '');
+    tag.textContent = item;
+    tag.onclick = () => {
+      if (selectedItems[tab].has(item)) {
+        if (selectedItems[tab].size <= 2) return; // 至少保留2个
+        selectedItems[tab].delete(item);
+      } else {
+        selectedItems[tab].add(item);
+      }
+      renderTags();
+      drawWheel();
+    };
+    grid.appendChild(tag);
+  });
+}
+
+function drawWheel(highlightIdx = -1) {
+  const canvas = document.getElementById('wheel');
+  const ctx = canvas.getContext('2d');
+  const cx = 140, cy = 140, r = 136;
+  const tab = currentTab;
+  const items = [...selectedItems[tab]];
+  const n = items.length;
+  const arc = (2 * Math.PI) / n;
+  const color = DATA[tab].color;
+
+  ctx.clearRect(0, 0, 280, 280);
+
+  // 扇形颜色交替
+  const colors = [color, lighten(color, 0.3)];
+
+  for (let i = 0; i < n; i++) {
+    const start = angle + i * arc - Math.PI / 2;
+    const end = start + arc;
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, start, end);
+    ctx.closePath();
+    ctx.fillStyle = highlightIdx === i ? '#ffe033' : colors[i % 2];
+    ctx.fill();
+    ctx.strokeStyle = '#222';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // 文字
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(start + arc / 2);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = highlightIdx === i ? '#222' : '#fff';
+    ctx.font = `bold ${n > 10 ? 11 : 13}px 'Noto Sans SC'`;
+    ctx.shadowColor = 'rgba(0,0,0,0.3)';
+    ctx.shadowBlur = 3;
+    ctx.fillText(items[i], r - 10, 5);
+    ctx.restore();
+  }
+
+  // 中心圆
+  ctx.beginPath();
+  ctx.arc(cx, cy, 34, 0, 2 * Math.PI);
+  ctx.fillStyle = '#fff';
+  ctx.fill();
+  ctx.strokeStyle = '#222';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function lighten(hex, amount) {
+  const num = parseInt(hex.replace('#',''), 16);
+  const r = Math.min(255, (num >> 16) + Math.round(255 * amount));
+  const g = Math.min(255, ((num >> 8) & 0xff) + Math.round(255 * amount));
+  const b = Math.min(255, (num & 0xff) + Math.round(255 * amount));
+  return `rgb(${r},${g},${b})`;
+}
+
+function startSpin() {
+  if (spinning) return;
+  const items = [...selectedItems[currentTab]];
+  if (items.length < 2) return;
+  spinning = true;
+  document.getElementById('spinBtn').disabled = true;
+  document.getElementById('resultText').textContent = '—';
+  document.getElementById('resultSuggestion').textContent = '';
+  document.querySelector('.result-label').textContent = '转动中…';
+
+  const n = items.length;
+  const arc = (2 * Math.PI) / n;
+
+  // 随机目标：至少转3圈 + 随机落点
+  const minRounds = 3 + Math.random();
+  const targetAngle = angle + minRounds * 2 * Math.PI + Math.random() * 2 * Math.PI;
+  const duration = 3500 + Math.random() * 1000;
+  const startTime = performance.now();
+  const startAngle = angle;
+
+  function easeOut(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
+
+  function tick(now) {
+    const elapsed = now - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    angle = startAngle + (targetAngle - startAngle) * easeOut(progress);
+    drawWheel();
+
+    if (progress < 1) {
+      animFrame = requestAnimationFrame(tick);
+    } else {
+      angle = targetAngle % (2 * Math.PI);
+      // 计算停在哪个扇形：指针在顶部（-π/2），找对应的item
+      const normalizedAngle = ((- angle - Math.PI / 2 % (2 * Math.PI)) + 4 * Math.PI) % (2 * Math.PI);
+      const idx = Math.floor(normalizedAngle / arc) % n;
+      const winner = items[idx];
+
+      drawWheel(idx);
+      spinning = false;
+      document.getElementById('spinBtn').disabled = false;
+
+      const tab = currentTab;
+      document.querySelector('.result-label').textContent = '今天就吃这个！';
+      document.getElementById('resultText').textContent = winner;
+      document.getElementById('resultText').className = `result-text ${tab}-color`;
+      document.getElementById('resultSuggestion').textContent = DATA[tab].suggestions[winner] || '';
+
+      setTimeout(() => showPopup(winner, tab), 400);
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+function showPopup(item, tab) {
+  document.getElementById('popupEmoji').textContent = DATA[tab].emoji;
+  document.getElementById('popupMain').textContent = item;
+  document.getElementById('popupMain').className = 'popup-main ' + tab;
+  document.getElementById('popupSub').textContent = DATA[tab].suggestions[item] || '';
+  document.getElementById('popup').classList.add('show');
+}
+
+function closePopup() {
+  document.getElementById('popup').classList.remove('show');
+}
+</script>
+</body>
+</html>
